@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 import importlib.util
+import json
 import sys
 import tempfile
 import subprocess
@@ -92,6 +93,13 @@ class TestSender(unittest.TestCase):
             with self.assertRaisesRegex(m.admission.AdmissionError,'GUARD_REVOKED'):
                 m.run_broadcast(**self.args)
             self.assertEqual(gate.call_count,2);cast.assert_not_called()
+
+    def test_phantom_refuses_without_monitor_state(self):
+        with patch.dict(m.os.environ, {"X3_PHANTOM_WATCH_DB": str(m.KEYSTORE_DIR / "missing.sqlite")}):
+            with self.assertRaisesRegex(m.admission.AdmissionError, "PHANTOM_MONITOR_UNAVAILABLE"):
+                m.phantom_presign("c"*64)
+        row = json.loads((m.KEYSTORE_DIR / "phantom-denials.jsonl").read_text())
+        self.assertEqual(row["event"], "signing_denied")
 
     def test_timeout_marked_indeterminate_and_replay_protected(self):
         q={'quote_sha256':'c'*64,'deposit_address':'0x'+'1'*40}

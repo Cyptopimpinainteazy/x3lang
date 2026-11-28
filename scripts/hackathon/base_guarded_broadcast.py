@@ -11,9 +11,11 @@ import argparse
 import fcntl
 import json
 import os
+import sqlite3
 from pathlib import Path
 import subprocess
 import sys
+from contextlib import closing
 from datetime import datetime, timezone
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
@@ -70,6 +72,52 @@ def checked_admission(quote_file: Path, guard_account: str, guard_sha: str, owne
     return q
 
 
+def phantom_presign(quote_sha: str) -> None:
+    """Enforce an operator-enabled, local PHANTOM wallet hold."""
+    configured = os.environ.get("X3_PHANTOM_WATCH_DB")
+    if configured is None:
+        return
+    reason = "PHANTOM_MONITOR_UNAVAILABLE"
+    evidence = None
+    try:
+        path = Path(configured)
+        if not path.is_absolute():
+            raise ValueError("Expected an absolute monitor database path")
+        uri = path.as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True, timeout=1)) as db:
+            monitored = db.execute(
+                "SELECT observed_at FROM watch_wallet_scope WHERE chain=? AND wallet=?",
+                (admission.CHAIN_ID, admission.SOURCE.lower()),
+            ).fetchone()
+            if monitored:
+                evidence = db.execute(
+                    """SELECT tx_hash, block_hash FROM watch_alert
+                       WHERE chain=? AND rule='wallet_native_outflow'
+                         AND json_extract(evidence, '$.sender') = ?
+                       ORDER BY rowid DESC LIMIT 1""",
+                    (admission.CHAIN_ID, admission.SOURCE.lower()),
+                ).fetchone()
+                if evidence:
+                    reason = "PHANTOM_WALLET_CONTAINMENT_ACTIVE"
+                elif 0 <= datetime.now(timezone.utc).timestamp() - monitored[0] <= 120:
+                    return
+    except (OSError, ValueError, sqlite3.Error):
+        pass
+
+    record = {"event": "signing_denied", "reason": reason, "quote_sha256": quote_sha,
+              "chain_id": admission.CHAIN_ID, "wallet": admission.SOURCE,
+              "recorded_at": datetime.now(timezone.utc).isoformat()}
+    if evidence:
+        record.update(tx_hash=evidence[0], block_hash=evidence[1])
+    audit_file = KEYSTORE_DIR / "phantom-denials.jsonl"
+    fd = os.open(audit_file, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "a") as audit:
+        audit.write(json.dumps(record) + "\n")
+        audit.flush()
+        os.fsync(audit.fileno())
+    raise admission.AdmissionError(reason)
+
+
 def run_broadcast(*, quote_file: Path, guard_account: str, guard_sha: str, owner_nonce: str,
                   program_sha: str, approved_quote_sha: str, execute: bool) -> dict:
     admission.reject(len(approved_quote_sha)==64 and len(guard_sha)==64 and len(program_sha)==64,'EXPLICIT_HASH_APPROVALS_REQUIRED')
@@ -101,6 +149,7 @@ def run_broadcast(*, quote_file: Path, guard_account: str, guard_sha: str, owner
         price,nonce,estimate=check_broadcast_gas(data)
         report.update({'tx_nonce':nonce,'estimated_gas':estimate,'gas_price_wei':price,
                        'max_fee_wei':MAX_GAS_LIMIT*price})
+        phantom_presign(q['quote_sha256'])
         # Never log keystore password. No private key on CLI, stdout or in repo.
         # Mark as attempted first: a timeout must be investigated on-chain, not blindly retried.
         with flag.open('x') as out:
