@@ -217,12 +217,12 @@ def test_predictor_matches_mined_transactions(chain):
             "NOT_EQUAL", "RATE_SUM_EXCEEDED", "RATE_CALLS_EXCEEDED"} <= reasons, reasons
 
 
-@pytest.mark.parametrize("chain", [1, 8453, 10, 42161, 56], indirect=True)
+@pytest.mark.parametrize("chain", [1, 8453, 10, 42161, 56, 999], indirect=True)
 def test_mainnet_chain_ids_enforce_real_compiler_policy(chain):
     """Local Anvil only: mainnet IDs do not relax policy installation or calls."""
     rpc = chain
     chain_id = int(rpc("eth_chainId"), 16)
-    name = {1: "ethereum", 8453: "base", 10: "optimism", 42161: "arbitrum", 56: "bsc"}[chain_id]
+    name = {1: "ethereum", 8453: "base", 10: "optimism", 42161: "arbitrum", 56: "bsc", 999: "hyperevm"}[chain_id]
     with open(os.path.join(EVM, "out", "X3ControlledTreasury.sol", "X3ControlledTreasury.json")) as fh:
         bytecode = json.load(fh)["bytecode"]["object"]
     ts = T0
