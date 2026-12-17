@@ -48,7 +48,7 @@ control <name> {
     expires <duration> | expires at <YYYY-MM-DDTHH:MM:SSZ>
 }
 
-Chains: base-sepolia, local (testnets); base, ethereum (alias mainnet), optimism, arbitrum, bsc (mainnets).
+Chains: base-sepolia, local (testnets); base, ethereum (alias mainnet), optimism, arbitrum, bsc, hyperevm (mainnets).
 Durations: 30s, 10m, 1h, 7d (rate windows 1s..365d, fixed and epoch-aligned, not rolling).
 Numbers are base units: 50 USDC at 6 decimals is 50_000_000. Underscores are allowed.
 Every controlled function not listed in `allow fn` is refused. With no policy, everything is refused.

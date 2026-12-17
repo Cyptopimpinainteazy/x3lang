@@ -223,6 +223,7 @@ def test_cli_compile_and_error_exit_code(tmp_path):
 
 @pytest.mark.parametrize("chain,chain_id", [
     ("base", 8453), ("ethereum", 1), ("mainnet", 1), ("optimism", 10), ("arbitrum", 42161), ("bsc", 56),
+    ("hyperevm", 999),
 ])
 def test_mainnet_targets_compile_with_an_unaudited_warning(chain, chain_id):
     compiled = x3ccp.compile_source(_src().replace("target local", f"target {chain}"), now=NOW)

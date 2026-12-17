@@ -62,7 +62,8 @@ MAGIC = b"X3CP"
 VERSION = 1
 
 TESTNET_CHAINS = {"base-sepolia": 84532, "local": 31337}
-MAINNET_NAMES = {"base": 8453, "ethereum": 1, "mainnet": 1, "bsc": 56, "optimism": 10, "arbitrum": 42161}
+MAINNET_NAMES = {"base": 8453, "ethereum": 1, "mainnet": 1, "bsc": 56, "optimism": 10, "arbitrum": 42161,
+                 "hyperevm": 999}
 CHAINS = {**TESTNET_CHAINS, **MAINNET_NAMES}
 
 MAX_CALLERS = 16
